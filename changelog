@@ -2,6 +2,16 @@
 NOTICE: You are advised not to use Rhythia Online for uploading SSPM files as you cannot delete maps (nor do they accept valid GDPR data removal requests to do so).
 
 ----------------------------------
+   -- Plus 3.0.44 - 11/30/2026 --
+
+- Smoother playback on fast screens (like a 120Hz MacBook's): when the editor can't draw every one of the screen's
+  frames, it now draws every other one at an even pace (60 a second, all the same distance apart) instead of frames
+  that come 8 and 17ms apart, which looked like stutter. If it still can't keep up, the resolution is lowered as
+  before (Settings > Graphics > Lower Resolution When Laggy turns both off)
+- Lowering the resolution when it's laggy now also works while scrolling, placing and dragging, not only while the
+  song plays
+
+----------------------------------
    -- Plus 3.0.43 - 11/30/2026 --
 
 - The editor is much less laggy, especially in the browser and the Claude artifact:

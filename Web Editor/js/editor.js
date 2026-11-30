@@ -31,6 +31,19 @@
         return Number.isFinite(n) ? n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') : n.toLocaleString('en-US');
     };
 
+    // web only: the time between frames on a screen that refreshes faster than about 85 times a second, and the
+    // editor not keeping up with it (one frame in six or more late): { vsync, pace } to draw every other refresh, or null.
+    // sorted: the time between the last frames, shortest first; the shortest tenth is the screen's own refresh
+    function choosePace(sorted) {
+        if (sorted.length < 20)
+            return null;
+        const vsync = sorted[Math.floor(sorted.length * 0.1)];
+        if (!(vsync > 4 && vsync < 11.8))
+            return null;
+        const late = sorted.filter(g => g > vsync * 1.5).length / sorted.length;
+        return late >= 1 / 6 ? { vsync, pace: vsync * 2 } : null;
+    }
+
     // GuiGrid.objectLookup - which special object a grid key places
     const OBJECT_LOOKUP = {
         [ObjectMode.Beat]: { '1,1': () => new Beat(0) },
@@ -1256,6 +1269,11 @@
                 this.raf = requestAnimationFrame(t => this.frame(t));
                 return;
             }
+            // (an even pace once the screen's refresh rate proved too fast to keep up with: see watchSpeed)
+            if (this.paceMs && now - this.lastFrame < this.paceMs - this.vsyncMs / 2) {
+                this.raf = requestAnimationFrame(t => this.frame(t));
+                return;
+            }
             const frametime = Math.max(0, (now - this.lastFrame) / 1000);
             this.lastFrame = now;
             this.watchSpeed(frametime * 1000);
@@ -1282,11 +1300,13 @@
             this.raf = requestAnimationFrame(t => this.frame(t));
         }
 
-        // web only: a computer that can't draw the editor smoothly while the song plays (under about 45 frames a second
-        // for a second and a half or so) draws it at fewer pixels, a step at a time: 2x, 1.5x, 1.25x, then the screen's own
+        // web only: a computer that can't draw the editor smoothly while it's in use first draws at an even pace (see
+        // choosePace) and then, under about 45 frames a second for a second and a half or so, draws it at fewer pixels, a step at a time: 2x, 1.5x, 1.25x, then the screen's own
         // pixels, and below that (a little blurry) only when it's under 25 frames a second
         watchSpeed(gapMs) {
-            if (!this.music.isPlaying || document.hidden || gapMs > 250 || this.settings.autoResolution === false)
+            // (while the song plays or the editor is in use: not the slow frames it draws on purpose when nothing happens)
+            const busy = this.music.isPlaying || performance.now() < (this.awakeUntil || 0) || this.mouse.left || this.mouse.right;
+            if (!busy || document.hidden || gapMs > 250 || this.settings.autoResolution === false)
                 return;
             const samples = this.speedSamples ??= [];
             const now = performance.now();
@@ -1296,8 +1316,19 @@
             // (judged about every second and a half of playing, from at least 20 frames)
             if (samples.length < 20 || now - this.speedFrom < 1500)
                 return;
-            const median = samples.sort((a, b) => a - b)[samples.length >> 1];
+            const sorted = samples.slice().sort((a, b) => a - b);
+            const median = sorted[sorted.length >> 1];
             samples.length = 0;
+            // first, on a fast screen (a 120Hz MacBook's), frames that keep missing it are drawn at an even half rate:
+            // 60 frames a second all the same distance apart look smoother than 90 that come 8 and 17ms apart
+            if (!this.paceMs) {
+                const pace = choosePace(sorted);
+                if (pace) {
+                    this.paceMs = pace.pace;
+                    this.vsyncMs = pace.vsync;
+                    return;
+                }
+            }
             if (median > 22 && G.lowerResolution(median > 40) && !this.app.loweredResolution) {
                 this.app.loweredResolution = true;
                 this.toast('LOWERED THE RESOLUTION TO KEEP UP', 'other');
@@ -2643,4 +2674,5 @@
     SSQE.TrackControl = TrackControl;
     SSQE.TimelineSlider = TimelineSlider;
     SSQE.Editor = Editor;
+    Editor.choosePace = choosePace;
 })();

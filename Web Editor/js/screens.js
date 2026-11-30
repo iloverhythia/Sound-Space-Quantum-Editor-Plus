@@ -164,7 +164,8 @@
             this.app = app;
             this.win = new G.Window(app, G.squareButtons(controls));
             this.canvas = document.getElementById('editor-canvas');
-            this.ctx = this.canvas.getContext('2d');
+            // (opaque, as the editor asks for it: see editor.js)
+            this.ctx = this.canvas.getContext('2d', { alpha: false });
             this.running = false;
         }
 
@@ -660,6 +661,8 @@
             btn(230, 610, 150, 50, 'RESET', 30, () => SSQECustom.setCursor(null).catch(() => { })),
             lbl(700, 580, 200, 26, 'Grid Cursor Size (%):'),
             num(700, 610, 200, 50, 'cursorScale', { increment: 10, isPositive: true, textSize: 30, bounds: [25, 800], style: G.Styles.Textbox_Uncolored }),
+            // web only: see Editor.watchSpeed
+            chk(0, 225, 'Lower Resolution When Laggy', 'autoResolution', v => !v && G.resetResolution()),
         ]);
         const fpsLabel = GraphicsNav.controls[7];
         const squirclePreview = GraphicsNav.controls.find(c => c instanceof G.Square && c.outline);

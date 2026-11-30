@@ -23,7 +23,13 @@
     const PEER_A = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
     // (how long a note they just placed glows)
     const PEER_FLASH = 900;
-    const fmtInt = n => Math.trunc(n).toLocaleString('en-US');
+    // (web only, for speed: toLocaleString was a tenth of a busy frame, called for every label on the track)
+    const fmtInt = n => {
+        n = Math.trunc(n);
+        if (n > -1000 && n < 1000)
+            return String(n);
+        return Number.isFinite(n) ? n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',') : n.toLocaleString('en-US');
+    };
 
     // GuiGrid.objectLookup - which special object a grid key places
     const OBJECT_LOOKUP = {
@@ -47,7 +53,8 @@
             map.undo.editor = this;
 
             this.canvas = document.getElementById('editor-canvas');
-            this.ctx = this.canvas.getContext('2d');
+            // (opaque: every frame starts by filling it black, and the browser needn't blend it with the page under it)
+            this.ctx = this.canvas.getContext('2d', { alpha: false });
 
             this.mouse = { x: -1, y: -1, left: false, right: false };
             this.keys = { ctrl: false, alt: false, shift: false };
@@ -1251,6 +1258,7 @@
             }
             const frametime = Math.max(0, (now - this.lastFrame) / 1000);
             this.lastFrame = now;
+            this.watchSpeed(frametime * 1000);
 
             // (the song's length as the player knows it now: put right once the whole song is decoded, see audio.js,
             // so the timeline doesn't think the song is over early and jump to the end)
@@ -1272,6 +1280,28 @@
             this.render(frametime);
 
             this.raf = requestAnimationFrame(t => this.frame(t));
+        }
+
+        // web only: a computer that can't draw the editor smoothly while the song plays (under about 45 frames a second
+        // for a second and a half or so) draws it at fewer pixels, a step at a time: 2x, 1.5x, 1.25x, then the screen's own
+        // pixels, and below that (a little blurry) only when it's under 25 frames a second
+        watchSpeed(gapMs) {
+            if (!this.music.isPlaying || document.hidden || gapMs > 250 || this.settings.autoResolution === false)
+                return;
+            const samples = this.speedSamples ??= [];
+            const now = performance.now();
+            if (!samples.length)
+                this.speedFrom = now;
+            samples.push(gapMs);
+            // (judged about every second and a half of playing, from at least 20 frames)
+            if (samples.length < 20 || now - this.speedFrom < 1500)
+                return;
+            const median = samples.sort((a, b) => a - b)[samples.length >> 1];
+            samples.length = 0;
+            if (median > 22 && G.lowerResolution(median > 40) && !this.app.loweredResolution) {
+                this.app.loweredResolution = true;
+                this.toast('LOWERED THE RESOLUTION TO KEEP UP', 'other');
+            }
         }
 
         color(i, a = 1) {
@@ -2489,22 +2519,47 @@
             }
 
             // note / point / object ticks
+            // (web only, for speed: a tick a note was a thousand rectangles every frame on a long map, so they're drawn
+            // once into a picture, and again only when the map, the timeline's size or the song's length changes)
             const widthDiff = (this.window ? this.window.width : 1920) / 1920;
-            const ticks = (items, y1, y2, width) => {
-                let prevX = -1;
-                ctx.fillStyle = '#fff';
-                for (const o of items) {
-                    const x = line.x + o.ms * (line.w / max);
-                    if (x - 1 >= prevX) {
-                        ctx.fillRect(x - width / 2, Math.min(y1, y2), width, Math.abs(y2 - y1));
-                        prevX = x;
-                    }
-                }
+            const sumMs = items => {
+                let t = 0;
+                for (const o of items)
+                    t += o.ms;
+                return t;
             };
-            ticks(map.notes.items, y + 5, y + 3, 1 * widthDiff);
-            ticks(map.timingPoints, y - 10, y - 6, 2 * widthDiff);
-            ticks(map.vfxObjects.items, y + 9, y + 7, 2 * widthDiff);
-            ticks(map.specialObjects.items, y + 9, y + 7, 2 * widthDiff);
+            const r = G.pixelRatio;
+            const key = `${map.version}|${max}|${line.x},${y},${line.w}|${widthDiff}|${r}|${map.notes.items.length},${sumMs(map.notes.items)}|`
+                + `${map.timingPoints.length},${sumMs(map.timingPoints)}|${map.vfxObjects.items.length},${sumMs(map.vfxObjects.items)}|`
+                + `${map.specialObjects.items.length},${sumMs(map.specialObjects.items)}`;
+            // (the picture starts on a whole device pixel so it's copied pixel for pixel)
+            const ox = Math.floor((line.x - 4) * r) / r, oy = Math.floor((y - 12) * r) / r;
+            const pw = Math.ceil((line.w + 8) * r), ph = Math.ceil(24 * r);
+            if (!this.tickCache || this.tickCache.key !== key) {
+                const c = this.tickCache && this.tickCache.canvas.width === pw && this.tickCache.canvas.height === ph
+                    ? this.tickCache.canvas : document.createElement('canvas');
+                c.width = pw;
+                c.height = ph;
+                const g = c.getContext('2d');
+                g.setTransform(r, 0, 0, r, -ox * r, -oy * r);
+                g.fillStyle = '#fff';
+                const ticks = (items, y1, y2, width) => {
+                    let prevX = -1;
+                    for (const o of items) {
+                        const x = line.x + o.ms * (line.w / max);
+                        if (x - 1 >= prevX) {
+                            g.fillRect(x - width / 2, Math.min(y1, y2), width, Math.abs(y2 - y1));
+                            prevX = x;
+                        }
+                    }
+                };
+                ticks(map.notes.items, y + 5, y + 3, 1 * widthDiff);
+                ticks(map.timingPoints, y - 10, y - 6, 2 * widthDiff);
+                ticks(map.vfxObjects.items, y + 9, y + 7, 2 * widthDiff);
+                ticks(map.specialObjects.items, y + 9, y + 7, 2 * widthDiff);
+                this.tickCache = { key, canvas: c };
+            }
+            ctx.drawImage(this.tickCache.canvas, ox, oy, pw / r, ph / r);
             // (whoever you're mapping with)
             for (const p of e.peers || []) {
                 const px = line.x + line.w * Math.min(1, Math.max(0, p.time / max));

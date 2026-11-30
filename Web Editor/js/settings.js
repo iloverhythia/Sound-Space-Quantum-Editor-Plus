@@ -43,6 +43,8 @@
     const DEFAULTS = {
         waveform: true,
         classicWaveform: false,
+        // web only: Editor.watchSpeed draws at fewer pixels when the editor can't keep up
+        autoResolution: true,
         enableAutosave: true,
         autosaveInterval: 5,
         correctOnCopy: true,

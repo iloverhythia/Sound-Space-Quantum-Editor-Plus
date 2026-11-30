@@ -2,6 +2,22 @@
 NOTICE: You are advised not to use Rhythia Online for uploading SSPM files as you cannot delete maps (nor do they accept valid GDPR data removal requests to do so).
 
 ----------------------------------
+   -- Plus 3.0.43 - 11/30/2026 --
+
+- The editor is much less laggy, especially in the browser and the Claude artifact:
+  - If it can't keep up while the song plays, it draws at fewer pixels, a step at a time (2x, 1.5x, 1.25x, the
+    screen's own pixels, and a little below that only when it's really struggling), and says so once. Turn it off with
+    Settings > Graphics > Lower Resolution When Laggy (that brings back full sharpness straight away)
+  - The ticks for every note on the timeline are drawn once and kept, instead of a thousand shapes every frame
+  - The note numbers and times on the track are written out much faster (that alone was a tenth of a busy frame)
+  - Text no longer makes the browser read the font again for every word, and the text pictures are let go of a
+    few at a time and reused, rather than all at once
+  - The editor's canvas is opaque, so the browser doesn't blend it with the page under it
+  On a slow computer at 2x resolution, playing a map with 3,000 notes went from about 6 to about 21 frames a
+  second; on a normal one the work per frame went from about 4ms to 2.6ms. It looks exactly the same as before
+  until the resolution is lowered
+
+----------------------------------
    -- Plus 3.0.42 - 11/24/2026 --
 
 - Exporting an SSPM (or RHM) names the map like the original editor again: the Map ID is made from the mapper(s)

@@ -25,6 +25,26 @@
 
     let pixelRatio = window.devicePixelRatio || 1;
     const snap = v => Math.round(v * pixelRatio) / pixelRatio;
+    // (web only: the most device pixels per CSS pixel to draw at, lowered by lowerResolution when a computer can't keep
+    // up, and the canvases sized to the screen, so they're all sized again when it changes)
+    let resolutionCap = Infinity;
+    const fitted = new Set();
+    // one step down from the resolution drawn at now (2, 1.5, 1.25, 1 and, at most, 0.75): false when it can't go lower
+    function lowerResolution(allowBelowOne = false) {
+        const next = [2, 1.5, 1.25, 1, 0.75].find(v => v < pixelRatio - 0.01 && (allowBelowOne || v >= 1));
+        if (!next)
+            return false;
+        resolutionCap = next;
+        for (const apply of fitted)
+            apply();
+        return true;
+    }
+    // back to the screen's own resolution (Lower Resolution When Laggy switched off)
+    function resetResolution() {
+        resolutionCap = Infinity;
+        for (const apply of fitted)
+            apply();
+    }
 
     // sizes the canvas to the viewport; onResize(cssWidth, cssHeight) runs whenever the size or pixel ratio changes
     function fitCanvas(canvas, onResize) {
@@ -45,7 +65,7 @@
             cssH = h;
             // a pinch-zoomed page (or a browser's forced zoom on phones) magnifies the canvas, so draw it at the
             // magnified resolution too, capped to stay inside mobile canvas size limits
-            pixelRatio = Math.min(ratio, Math.sqrt(16e6 / (w * h)));
+            pixelRatio = Math.min(ratio, Math.sqrt(16e6 / (w * h)), resolutionCap);
             // the exact device-pixel size is only used when it agrees with the pixel ratio (emulators can report CSS pixels)
             const exact = device && Math.abs(device[0] - w * pixelRatio) < 2 && Math.abs(device[1] - h * pixelRatio) < 2;
             const pw = exact ? device[0] : Math.round(w * pixelRatio);
@@ -95,6 +115,7 @@
         watchRatio();
         window.addEventListener('resize', apply);
         window.addEventListener('orientationchange', apply);
+        fitted.add(apply);
         window.visualViewport && window.visualViewport.addEventListener('resize', apply);
         apply();
         return {
@@ -107,6 +128,7 @@
                 ctx.setTransform(canvas.width / cssW, 0, 0, canvas.height / cssH, 0, 0);
             },
             dispose() {
+                fitted.delete(apply);
                 observer && observer.disconnect();
                 media && media.removeEventListener('change', onRatio);
                 window.removeEventListener('resize', apply);
@@ -225,8 +247,18 @@
                     if (seen >= 2) {
                         textSeen.delete(key);
                         spr = textSprite(text, size, font, fill);
-                        if (textSprites.size > 1500)
-                            textSprites.clear();
+                        // (the oldest third let go when it's full, rather than all of them, which made every text on
+                        // the screen a new picture again in the same frame)
+                        if (textSprites.size > 1500) {
+                            let n = 500;
+                            for (const [k, old] of textSprites) {
+                                textSprites.delete(k);
+                                if (old.canvas && spritePool.length < 300)
+                                    spritePool.push(old.canvas);
+                                if (--n <= 0)
+                                    break;
+                            }
+                        }
                         textSprites.set(key, spr);
                     } else {
                         if (textSeen.size > 5000)
@@ -245,7 +277,14 @@
         glyphs(ctx, text, x, y, size, font, fill) {
             const f = prepareFont(...fontKey(font));
             const k = size / f.originSize;
-            ctx.font = `${size * f.emPerPixelHeight}px "${f.family}"`;
+            // (web only, for speed: the font is only set when it's different, as the browser reads the whole font
+            // description again every time it's set; what it reads it back as is kept too, in case a restore() changed it)
+            const css = `${size * f.emPerPixelHeight}px "${f.family}"`;
+            if (ctx.ssqeFont !== css || ctx.font !== ctx.ssqeFontRead) {
+                ctx.font = css;
+                ctx.ssqeFont = css;
+                ctx.ssqeFontRead = ctx.font;
+            }
             ctx.textAlign = 'left';
             ctx.textBaseline = 'alphabetic';
             ctx.fillStyle = fill;
@@ -275,6 +314,8 @@
 
     // (see Text.draw: text pictures, and how often each text has been drawn before it gets one)
     const textSprites = new Map(), textSeen = new Map();
+    // (the pictures let go of, used again for new texts rather than making new canvases)
+    const spritePool = [];
     let fontsReady = false;
     function textSprite(text, size, font, fill) {
         const lines = text.split('\n').length;
@@ -284,10 +325,12 @@
         const pw = Math.ceil(w * pixelRatio), ph = Math.ceil(h * pixelRatio);
         if (!(pw > 0 && ph > 0) || pw * ph > 4e6)
             return { canvas: null };
-        const canvas = document.createElement('canvas');
+        const canvas = spritePool.pop() || document.createElement('canvas');
+        // (sizing a canvas clears it, even to the size it already is)
         canvas.width = pw;
         canvas.height = ph;
         const g = canvas.getContext('2d');
+        g.ssqeFont = null;
         g.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
         Text.glyphs(g, text, pad, pad, size, font, fill);
         return { canvas, pad, w: pw / pixelRatio, h: ph / pixelRatio };
@@ -1684,7 +1727,7 @@
     SSQE.GUI = {
         crossfade, fadeIn,
         setSettings: s => settings = s,
-        ASSETS, fitCanvas, snap, get pixelRatio() { return pixelRatio; },
+        ASSETS, fitCanvas, snap, lowerResolution, resetResolution, get pixelRatio() { return pixelRatio; },
         Styles, CenterMode, Text, loadFonts, texture, drawTile, fillSquircle, strokeSquircle, squirclePath, rgb: C.rgb, squareButtons, MENU_RADIUS,
         AnimatedValue, Control, Interactive, Label, Square, Button, TexturedButton, Checkbox, Slider, Textbox, NumericTextbox,
         Container, NumberBox, Dropdown, ScrollList, ButtonList, Radio, Toast, Window,

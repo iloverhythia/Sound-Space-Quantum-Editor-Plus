@@ -14,6 +14,67 @@
         return ctx;
     }
 
+    // ---------------------------------------------------------------- copy-protected songs (web only)
+    // An .m4p is a song from the iTunes Store with Apple's FairPlay copy protection: its sound is encrypted, so no
+    // browser can play it. This looks inside an MP4/M4A/M4P file for the kind of sound it holds, so a protected one is
+    // explained rather than failing with "could not be decoded". (Nothing here takes the protection off.)
+    const PROTECTED_KINDS = new Set(['drms', 'drmi', 'enca', 'encv']);
+
+    function mp4SampleKinds(bytes) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const kinds = [];
+        const type = at => String.fromCharCode(bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3]);
+        const walk = (start, end, depth) => {
+            let at = start;
+            while (at + 8 <= end && depth < 8) {
+                let size = view.getUint32(at), head = 8;
+                const t = type(at + 4);
+                if (size === 1) {
+                    if (at + 16 > end)
+                        return;
+                    size = view.getUint32(at + 8) * 4294967296 + view.getUint32(at + 12);
+                    head = 16;
+                } else if (size === 0)
+                    size = end - at;
+                if (size < head || at + size > end)
+                    return;
+                if (t === 'moov' || t === 'trak' || t === 'mdia' || t === 'minf' || t === 'stbl')
+                    walk(at + head, at + size, depth + 1);
+                else if (t === 'stsd' && at + head + 8 <= at + size) {
+                    // (a version and flags, the number of entries, then the entries: each a box named after its kind)
+                    let e = at + head + 8;
+                    const count = view.getUint32(at + head + 4);
+                    for (let i = 0; i < count && e + 8 <= at + size; i++) {
+                        kinds.push(type(e + 4));
+                        e += Math.max(8, view.getUint32(e));
+                    }
+                }
+                at += size;
+            }
+        };
+        walk(0, bytes.length, 0);
+        return kinds;
+    }
+
+    const PROTECTED_MESSAGE = 'This song is copy-protected: it\'s an iTunes Store .m4p with Apple\'s FairPlay protection, '
+        + 'which browsers can\'t play, so it can\'t be mapped.\n\n'
+        + 'To use it, get a copy without the protection: if you bought it on iTunes, download it again from your '
+        + 'purchases in the Music app (songs bought there now come as .m4a without protection), or burn it to an audio CD '
+        + 'and import the CD. Songs from an Apple Music subscription can\'t be used.';
+
+    // null when the file is fine (or not an MP4 at all), otherwise why it can't be played
+    async function protectedReason(blob) {
+        try {
+            const head = new Uint8Array(await blob.slice(0, 12).arrayBuffer());
+            if (head.length < 12 || String.fromCharCode(...head.subarray(4, 8)) !== 'ftyp')
+                return null;
+            const kinds = mp4SampleKinds(new Uint8Array(await blob.arrayBuffer()));
+            return kinds.some(k => PROTECTED_KINDS.has(k)) ? PROTECTED_MESSAGE : null;
+        } catch {
+            return null;
+        }
+    }
+
     // ---------------------------------------------------------------- sound effects
 
     const buffers = {};
@@ -86,6 +147,9 @@
         }
 
         async load(blob) {
+            const locked = await protectedReason(blob);
+            if (locked)
+                throw new Error(locked);
             this.dispose();
             const ac = audioContext();
 
@@ -373,5 +437,5 @@
         }
     }
 
-    SSQE.Audio = { audioContext, loadSounds, SoundPlayer, MusicPlayer, Waveform, VOLUME_MULT };
+    SSQE.Audio = { audioContext, protectedReason, mp4SampleKinds, loadSounds, SoundPlayer, MusicPlayer, Waveform, VOLUME_MULT };
 })();

@@ -29,7 +29,7 @@ const DISCORD_IMAGE = 'https://iloverhythia.github.io/Sound-Space-Quantum-Editor
 // the web editor, map player and changelog: next to this folder while developing, in resources/app when installed
 const ROOT = app.isPackaged ? path.join(process.resourcesPath, 'app') : path.join(__dirname, '..');
 const START = 'ssqe://app/Web%20Editor/index.html';
-const OPENABLE = /\.(ssqes|sspm|rhm|txt|ini|osu|mp3|ogg|wav|flac|m4a|opus)$/i;
+const OPENABLE = /\.(ssqes|sspm|rhm|txt|ini|osu|mp3|ogg|wav|flac|m4a|m4p|opus)$/i;
 
 app.setName(NAME);
 if (process.platform === 'win32')

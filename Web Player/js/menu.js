@@ -154,6 +154,13 @@
         audioBuffer = null;
         if (!quiet)
             toast('LOADED AUDIO');
+        // (an iTunes Store .m4p with Apple's copy protection can't be played: said so rather than playing in silence)
+        SSQE.Audio.protectedReason(file).then(locked => {
+            if (locked && audioFile === file) {
+                audioFile = null;
+                toast('THIS SONG IS COPY-PROTECTED (AN ITUNES .M4P) AND CAN\'T BE PLAYED', true);
+            }
+        });
         // decoded up front: plays with exact timing and doesn't need an <audio> element (which iOS restricts)
         if (!audioCtx)
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -553,7 +560,7 @@
                 : mapError ? `Invalid map: ${mapError}` : 'No map loaded', { colorSetting: null }),
 
             flatButton(60, 375, 280, 50, 'LOAD AUDIO', 30, async () => {
-                const f = await pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.opus');
+                const f = await pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.m4p,.opus');
                 f && loadAudioFile(f);
             }),
             dynamic(60, 440, 880, 30, 24, () => audioFile

@@ -592,7 +592,7 @@
         }
 
         async loadMapDialog() {
-            const files = await this.pickFile('.txt,.ini,.sspm,.rhm,.osu,.ssqes,audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.opus', true);
+            const files = await this.pickFile('.txt,.ini,.sspm,.rhm,.osu,.ssqes,audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.m4p,.opus', true);
             if (files.length)
                 this.loadFiles(files);
         }
@@ -934,7 +934,7 @@
                 const answer = await this.dialogs.confirm(`No audio found for ID '${map.soundId}'.\n\nWould you like to import an audio file for this ID?`, [['OK', 'yes'], ['Cancel', 'no']]);
                 if (answer !== 'yes')
                     return;
-                audio = await this.pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.opus');
+                audio = await this.pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.m4p,.opus');
                 if (!audio)
                     return;
                 await this.storage.putAudio(map.soundId, audio);
@@ -1370,7 +1370,7 @@
         }
 
         async changeAudio(editor) {
-            const file = await this.pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.opus');
+            const file = await this.pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.m4p,.opus');
             if (!file)
                 return;
             await this.storage.putAudio(editor.map.soundId, file);

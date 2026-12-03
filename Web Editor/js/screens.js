@@ -391,7 +391,7 @@
             }
         };
         const choose = async () => {
-            const f = await app.pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.opus');
+            const f = await app.pickFile('audio/*,.asset,.mp3,.ogg,.wav,.flac,.m4a,.m4p,.opus');
             if (f)
                 audioFile = f;
         };

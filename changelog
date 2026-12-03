@@ -2,6 +2,19 @@
 NOTICE: You are advised not to use Rhythia Online for uploading SSPM files as you cannot delete maps (nor do they accept valid GDPR data removal requests to do so).
 
 ----------------------------------
+   -- Plus 3.0.46 - 12/03/2026 --
+
+- VIDEO TO MAP (on the Create Map screen): makes a map from a video of a map being played (a recording of Sound Space,
+  Rhythia or the map player), with the video's sound as the song (an MP3), and opens it ready to export as an .sspm.
+  Put the yellow box on the grid's border (FIND GRID does that for you when it can), set where the song starts and
+  ends, and press MAKE MAP. It follows each note as it flies at the grid, and works out where it lands and when (to a
+  few milliseconds, from when it reaches the grid or vanishes as it's hit). It follows the camera too when it moves
+  with the cursor (half lock), by the grid's border. Snap Notes to the Grid is on by default; turn it off for quantum
+  maps. It does its best, but check the map: it can miss a note, mostly where notes overlap on their way in, or see
+  one that isn't there. It works best with the camera on half lock or full lock (not spin) and the grid's border
+  showing
+
+----------------------------------
    -- Plus 3.0.45 - 12/03/2026 --
 
 - .m4p songs can be chosen as a map's audio (Create Map, LOAD MAP, opening a map with no audio, replacing the audio,

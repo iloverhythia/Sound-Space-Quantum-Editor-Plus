@@ -1337,6 +1337,15 @@
             }
         }
 
+        // VIDEO TO MAP (web only, videomap.js): a map made from a video of it being played
+        async videoToMap() {
+            if (!window.SSQEVideoMap)
+                return;
+            const file = await this.pickFile('video/*,.mp4,.webm,.mov,.mkv,.m4v');
+            if (file)
+                await SSQEVideoMap.open(this, file);
+        }
+
         // CONVERT TO MP3 (MusicPlayer.ConvertToMP3): the map's song encoded as an MP3 (192 kbps, with LAME: vendor/
         // lame.min.js, loaded the first time it's needed), replacing the audio the map keeps
         async convertToMp3(editor) {

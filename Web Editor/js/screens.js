@@ -431,6 +431,8 @@
             background(),
             new G.Container(0, 0, 1920, 1080, [
                 new G.Button(750, 635, 420, 50, { text: 'YOUTUBE LINK', textSize: 34, onLeftClick: fromYoutube }),
+                // web only: a map from a video of it being played (videomap.js)
+                new G.Button(750, 775, 420, 50, { text: 'VIDEO TO MAP', textSize: 34, onLeftClick: () => app.videoToMap() }),
                 new G.Button(750, 705, 420, 50, {
                     text: 'CREATE MAP', textSize: 38, onLeftClick: async () => {
                         if (fetching) {
